@@ -1,8 +1,4 @@
 # 复现 xv6 启动流程调试过程
-# 用法：在终端A执行  make qemu-gdb
-#       在终端B执行  gdb
-#       然后在 GDB 提示符下执行  source commands.gdb
-#
 # 调试目标：
 #   1. 初始进程 initcode 首次被调度时打印进程名（应为 "initcode"）
 #   2. exec("/init") 之后打印进程名（应为 "init"）

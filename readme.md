@@ -13,3 +13,7 @@ struct dirent {
 
 ---
 
+$tp 保存当前 CPU 的 hartid（在 start.c 中通过 w_tp(id) 写入）。
+cpus[$tp] 是当前 CPU 的结构体，cpus[$tp]->proc 指向当前正在运行的进程。
+forkret 断点确保在第一个进程刚被调度时暂停，此时进程名还是 "initcode"。
+exec.c:93 断点确保在 exec 提交新镜像前暂停，此时进程名已被改为 "init"。
