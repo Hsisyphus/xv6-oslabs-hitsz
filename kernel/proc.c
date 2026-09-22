@@ -117,6 +117,13 @@ found:
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
 
+  // Lab2 additional problem: default sandbox configuration.
+  // By default every syscall is allowed and no child limit is set.
+  p->seccomp_mask = ~0UL;
+  p->seccomp_log_n = 0;
+  p->seccomp_max_child = -1;
+  p->seccomp_child_count = 0;
+
   return p;
 }
 
@@ -230,6 +237,11 @@ int fork(void) {
   struct proc *np;
   struct proc *p = myproc();
 
+  // Lab2 additional problem: respect the child limit set by seccomp_ctl.
+  if (p->seccomp_max_child >= 0 && p->seccomp_child_count >= p->seccomp_max_child) {
+    return -1;
+  }
+
   // Allocate process.
   if ((np = allocproc()) == 0) {
     return -1;
@@ -244,6 +256,14 @@ int fork(void) {
   np->sz = p->sz;
 
   np->parent = p;
+
+  // Lab2 additional problem: the child inherits the parent's sandbox
+  // configuration (allowlist and child limit), but starts with its own
+  // empty audit log and no children.
+  np->seccomp_mask = p->seccomp_mask;
+  np->seccomp_max_child = p->seccomp_max_child;
+  np->seccomp_child_count = 0;
+  np->seccomp_log_n = 0;
 
   // copy saved user registers.
   *(np->trapframe) = *(p->trapframe);
@@ -263,6 +283,9 @@ int fork(void) {
   np->state = RUNNABLE;
 
   release(&np->lock);
+
+  // Lab2 additional problem: account the new child.
+  p->seccomp_child_count++;
 
   return pid;
 }
@@ -289,6 +312,14 @@ void reparent(struct proc *p) {
       release(&pp->lock);
     }
   }
+}
+
+// Lab2 task 1: return the lowercase name of a process state.
+static char *proc_state_name(enum procstate state) {
+  static char *states[] = {
+      [UNUSED] "unused", [SLEEPING] "sleep", [RUNNABLE] "runble", [RUNNING] "run", [ZOMBIE] "zombie"};
+  if (state >= UNUSED && state <= ZOMBIE) return states[state];
+  return "unknown";
 }
 
 // Exit the current process.  Does not return.
@@ -338,6 +369,28 @@ void exit(int status) {
 
   acquire(&p->lock);
 
+  // Lab2 task 1: print the parent and the children of the exiting
+  // process. This must happen before reparent() so that the children
+  // still have p as their parent, and after the locks are held so the
+  // information read is stable. Child numbering starts from 0.
+  exit_info("proc %d exit, parent pid %d, name %s, state %s\n",
+            p->pid, original_parent->pid, original_parent->name,
+            proc_state_name(original_parent->state));
+  int child_num = 0;
+  for (struct proc *pp = proc; pp < &proc[NPROC]; pp++) {
+    if (pp == p) continue;
+    if (pp->parent == p) {
+      // pp->parent can't change between the check and the acquire()
+      // because only the parent changes it, and we're the parent.
+      acquire(&pp->lock);
+      exit_info("proc %d exit, child %d, pid %d, name %s, state %s\n",
+                p->pid, child_num, pp->pid, pp->name,
+                proc_state_name(pp->state));
+      release(&pp->lock);
+      child_num++;
+    }
+  }
+
   // Give any children to init.
   reparent(p);
 
@@ -356,7 +409,10 @@ void exit(int status) {
 
 // Wait for a child process to exit and return its pid.
 // Return -1 if this process has no children.
-int wait(uint64 addr) {
+// Lab2 task 2: flags == 0 keeps the original blocking behaviour;
+// flags == 1 makes this a non-blocking call: if there is no zombie
+// child to reap right now, return -1 immediately instead of sleeping.
+int wait(uint64 addr, int flags) {
   struct proc *np;
   int havekids, pid;
   struct proc *p = myproc();
@@ -387,6 +443,9 @@ int wait(uint64 addr) {
           }
           freeproc(np);
           release(&np->lock);
+          // Lab2 additional problem: one less live child now that it
+          // has been reaped.
+          if (p->seccomp_child_count > 0) p->seccomp_child_count--;
           release(&p->lock);
           return pid;
         }
@@ -396,6 +455,12 @@ int wait(uint64 addr) {
 
     // No point waiting if we don't have any children.
     if (!havekids || p->killed) {
+      release(&p->lock);
+      return -1;
+    }
+
+    // Lab2 task 2: non-blocking wait has no zombie to reap right now.
+    if (flags == 1) {
       release(&p->lock);
       return -1;
     }

@@ -82,6 +82,9 @@ struct trapframe {
 
 enum procstate { UNUSED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
+// Lab2 additional problem: audit log capacity (number of entries).
+#define SECCOMP_LOG_MAX 32
+
 // Per-process state
 struct proc {
   struct spinlock lock;
@@ -103,4 +106,15 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+  // Lab2 additional problem: seccomp sandbox for a process.
+  // Bit N of seccomp_mask is 1 if syscall N is allowed; the
+  // seccomp_ctl/seccomp_getlog syscalls themselves are always allowed.
+  uint64 seccomp_mask;               // syscall allowlist bitmask
+  uint64 seccomp_log[SECCOMP_LOG_MAX]; // audit log of blocked syscalls
+  int seccomp_log_n;                 // number of entries in the audit log
+  int seccomp_max_child;             // max children, -1 means unlimited
+  int seccomp_child_count;           // number of live children
 };
+
+extern struct proc proc[NPROC];
