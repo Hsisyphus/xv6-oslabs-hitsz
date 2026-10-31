@@ -97,6 +97,10 @@ int exec(char *path, char **argv) {
   p->trapframe->sp = sp;          // initial stack pointer
   proc_freepagetable(oldpagetable, oldsz);
 
+  // Lab4 任务一：在 exec() 返回前打印第一个用户进程（init）的页表。
+  if (p->pid == 1)
+    vmprint(p->pagetable);
+
   return argc;  // this ends up in a0, the first argument to main(argc, argv)
 
 bad:

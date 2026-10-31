@@ -243,6 +243,58 @@ void freewalk(pagetable_t pagetable) {
   kfree((void *)pagetable);
 }
 
+// Lab4 任务一：递归打印页表。
+// level：当前层级（根页表为 2，往下 1、0；Sv39 每级 9 位，移位为 12 + 9*level）。
+// va_base：进入本层页表前已经确定的虚拟地址前缀。
+// depth：缩进层数，每深一层多打印一个 "||   "。
+// 只打印有效项（PTE_V）；有效且没有 R/W/X 的项指向下一级页表，
+// 有效且带 R/W/X 的项是最终的叶子映射（与 freewalk() 的判断方式一致）。
+static void vmprint_tree(pagetable_t pagetable, uint64 va_base, int level, int depth) {
+  char prefix[64];
+  int plen = 0;
+
+  for (int d = 0; d < depth; d++) {
+    prefix[plen++] = '|';
+    prefix[plen++] = '|';
+    prefix[plen++] = ' ';
+    prefix[plen++] = ' ';
+    prefix[plen++] = ' ';
+  }
+  prefix[plen] = '\0';
+
+  for (int i = 0; i < 512; i++) {
+    pte_t pte = pagetable[i];
+    if ((pte & PTE_V) == 0)
+      continue;
+
+    char flags[5];
+    flags[0] = (pte & PTE_R) ? 'r' : '-';
+    flags[1] = (pte & PTE_W) ? 'w' : '-';
+    flags[2] = (pte & PTE_X) ? 'x' : '-';
+    flags[3] = (pte & PTE_U) ? 'u' : '-';
+    flags[4] = '\0';
+
+    if ((pte & (PTE_R | PTE_W | PTE_X)) == 0) {
+      // 非叶子项：指向下一级页表，继续递归
+      printf("%s||idx: %d: pa: %p, flags: %s\n", prefix, i, (void *)PTE2PA(pte), flags);
+      if (level > 0)
+        vmprint_tree((pagetable_t)PTE2PA(pte), va_base | ((uint64)i << (12 + 9 * level)), level - 1, depth + 1);
+    } else {
+      // 叶子项：这里就是最终映射，打印其虚拟地址
+      uint64 va = va_base | ((uint64)i << (12 + 9 * level));
+      printf("%s||idx: %d: va: %p -> pa: %p, flags: %s\n", prefix, i, (void *)va, (void *)PTE2PA(pte),
+             flags);
+    }
+  }
+}
+
+// Lab4 任务一：打印一张页表。
+// 第一行打印参数本身，即根页表页的地址；随后递归打印所有有效页表项。
+void vmprint(pagetable_t pagetable) {
+  printf("page table %p\n", pagetable);
+  vmprint_tree(pagetable, 0, 2, 0);
+}
+
 // Free user memory pages,
 // then free page-table pages.
 void uvmfree(pagetable_t pagetable, uint64 sz) {
