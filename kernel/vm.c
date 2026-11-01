@@ -52,6 +52,39 @@ void kvminithart() {
   sfence_vma();
 }
 
+// Lab4 任务二：为进程创建一张私有的内核页表。
+// 仿照 kvminit() 建立内核地址空间的映射，但：
+//  1) 不改动全局 kernel_pagetable（调度器、“无进程运行”的场景仍需要它）；
+//  2) 不映射 CLINT：CLINT 只在 M 态启动阶段用到，任务三共享用户映射时
+//     也避免和用户页表的映射出现地址重合；
+//  3) 进程自己的内核栈映射由 allocproc() 用 mappages() 补上。
+pagetable_t
+kvmcreate(void)
+{
+  pagetable_t kp = (pagetable_t)kalloc();
+  if (kp == 0)
+    return 0;
+  memset(kp, 0, PGSIZE);
+
+  // uart 寄存器
+  if (mappages(kp, UART0, PGSIZE, UART0, PTE_R | PTE_W) != 0) panic("kvmcreate");
+  // virtio 磁盘接口
+  if (mappages(kp, VIRTIO0, PGSIZE, VIRTIO0, PTE_R | PTE_W) != 0) panic("kvmcreate");
+  // PLIC
+  if (mappages(kp, PLIC, 0x400000, PLIC, PTE_R | PTE_W) != 0) panic("kvmcreate");
+  // 内核代码：只读可执行
+  if (mappages(kp, KERNBASE, (uint64)etext - KERNBASE, KERNBASE, PTE_R | PTE_X) != 0)
+    panic("kvmcreate");
+  // 内核数据与其余物理内存：恒等映射
+  if (mappages(kp, (uint64)etext, PHYSTOP - (uint64)etext, (uint64)etext, PTE_R | PTE_W) != 0)
+    panic("kvmcreate");
+  // trampoline：进程返回用户态前，内核态也要能执行它
+  if (mappages(kp, TRAMPOLINE, PGSIZE, (uint64)trampoline, PTE_R | PTE_X) != 0)
+    panic("kvmcreate");
+
+  return kp;
+}
+
 // Return the address of the PTE in page table pagetable
 // that corresponds to virtual address va.  If alloc!=0,
 // create any required page-table pages.
