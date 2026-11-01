@@ -276,6 +276,26 @@ void freewalk(pagetable_t pagetable) {
   kfree((void *)pagetable);
 }
 
+// Lab4 任务二：递归释放进程私有内核页表的“页表页”。
+// 与 freewalk() 的区别：遇到叶子映射时只把 PTE 清零，不释放叶子项指向的物理页
+// ——内核 text/data、设备寄存器、trampoline 都是全系统共享的物理页，
+// 进程的内核栈物理页也由 procinit() 按槽位统一管理，都不能在这里释放。
+void kvmfreewalk(pagetable_t pagetable) {
+  for (int i = 0; i < 512; i++) {
+    pte_t pte = pagetable[i];
+    if ((pte & PTE_V) && (pte & (PTE_R | PTE_W | PTE_X)) == 0) {
+      // 指向下一级页表：递归回收它
+      uint64 child = PTE2PA(pte);
+      kvmfreewalk((pagetable_t)child);
+      pagetable[i] = 0;
+    } else if (pte & PTE_V) {
+      // 叶子映射：只清掉引用，不释放物理页
+      pagetable[i] = 0;
+    }
+  }
+  kfree((void *)pagetable);
+}
+
 // Lab4 任务一：递归打印页表。
 // level：当前层级（根页表为 2，往下 1、0；Sv39 每级 9 位，移位为 12 + 9*level）。
 // va_base：进入本层页表前已经确定的虚拟地址前缀。

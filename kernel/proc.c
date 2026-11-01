@@ -144,6 +144,9 @@ static void freeproc(struct proc *p) {
   p->trapframe = 0;
   if (p->pagetable) proc_freepagetable(p->pagetable, p->sz);
   p->pagetable = 0;
+  // Lab4 任务二：释放进程私有的内核页表——只回收页表页，不释放共享叶子物理页。
+  if (p->k_pagetable) kvmfreewalk(p->k_pagetable);
+  p->k_pagetable = 0;
   p->sz = 0;
   p->pid = 0;
   p->parent = 0;
