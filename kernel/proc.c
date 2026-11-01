@@ -446,7 +446,17 @@ void scheduler(void) {
         // before jumping back to us.
         p->state = RUNNING;
         c->proc = p;
+
+        // Lab4 任务二：切到该进程自己的内核页表（它的内核态代码和内核栈都在这张表里），
+        // 并刷新 TLB，避免残留旧页表（全局内核页表）的翻译。
+        w_satp(MAKE_SATP(p->k_pagetable));
+        sfence_vma();
+
         swtch(&c->context, &p->context);
+
+        // 进程让出 CPU 回到调度器：切换回全局内核页表。
+        w_satp(MAKE_SATP(kernel_pagetable));
+        sfence_vma();
 
         // Process is done running for now.
         // It should have changed its p->state before coming back.
