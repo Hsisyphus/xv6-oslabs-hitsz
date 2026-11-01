@@ -37,6 +37,8 @@ void procinit(void) {
     uint64 va = KSTACK((int)(p - proc));
     kvmmap(va, (uint64)pa, PGSIZE, PTE_R | PTE_W);
     p->kstack = va;
+    // Lab4 任务二：记下内核栈物理地址，allocproc() 建私有内核页表时要用它做映射
+    p->kstack_pa = (uint64)pa;
   }
   kvminithart();
 }
