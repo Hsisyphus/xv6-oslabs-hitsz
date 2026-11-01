@@ -113,6 +113,20 @@ found:
     return 0;
   }
 
+  // Lab4 任务二：建立进程私有的内核页表，并把该进程的内核栈映射进去。
+  // 这样当 CPU 用它自己的内核页表运行内核代码时，p->kstack 依然可访问。
+  p->k_pagetable = kvmcreate();
+  if (p->k_pagetable == 0) {
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+  if (mappages(p->k_pagetable, p->kstack, PGSIZE, p->kstack_pa, PTE_R | PTE_W) != 0) {
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+
   // Set up new context to start executing at forkret,
   // which returns to user space.
   memset(&p->context, 0, sizeof(p->context));
