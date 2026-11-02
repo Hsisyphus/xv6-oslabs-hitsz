@@ -157,6 +157,38 @@ static void freeproc(struct proc *p) {
   p->state = UNUSED;
 }
 
+// Lab4 任务三：把进程用户页表中覆盖用户地址空间的那一段“次级页表项”
+// 共享进该进程自己的内核页表，使内核态可以用硬件翻译直接访问用户地址。
+//
+// 用户地址范围是 0x0 ~ 0x0C000000（PLIC 的起始地址），全部落在根页表第 0 项
+// 覆盖的 0 ~ 1GB 区间内，所以只需同步根页表第 0 项下面的 L1 表项：
+// 把用户页表的 L1 项（指向用户 L0 表的指针）逐项复制过来，即共享最后一级页表。
+// 内核页表在同一个小区里的设备映射是：PLIC 在 L1 索引 96、UART/VIRTIO 在 128，
+// 与用户映射（L1 索引 0~95）不重叠，所以逐项复制不会覆盖内核自己的映射。
+void sync_pagetable(struct proc *p) {
+  if (p->k_pagetable == 0 || (p->k_pagetable[0] & PTE_V) == 0) return;
+
+  pte_t *kl1 = (pte_t *)PTE2PA(p->k_pagetable[0]);
+  pte_t *ul1 = 0;
+  if (p->pagetable != 0 && (p->pagetable[0] & PTE_V)) ul1 = (pte_t *)PTE2PA(p->pagetable[0]);
+
+  // 用户空间 0 ~ 0x0C000000 对应 L1 索引 0~95；整段赋值，扩容/缩容都能同步
+  for (int i = 0; i < 96; i++) kl1[i] = (ul1 != 0) ? ul1[i] : 0;
+
+  // 页表刚改过，可能残留旧的翻译
+  sfence_vma();
+}
+
+// Lab4 任务三：断开私有内核页表里指向用户页表的那些目录项。
+// 回收任何一张表之前都必须先调用它：否则 kvmfreewalk() 会顺着这些共享项
+// 递归进用户页表页，和 p->pagetable 的释放路径发生重复释放。
+void unsync_pagetable(struct proc *p) {
+  if (p->k_pagetable == 0 || (p->k_pagetable[0] & PTE_V) == 0) return;
+
+  pte_t *kl1 = (pte_t *)PTE2PA(p->k_pagetable[0]);
+  for (int i = 0; i < 96; i++) kl1[i] = 0;
+}
+
 // Create a user page table for a given process,
 // with no user memory, but with trampoline pages.
 pagetable_t proc_pagetable(struct proc *p) {

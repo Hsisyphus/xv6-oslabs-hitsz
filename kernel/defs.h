@@ -165,6 +165,8 @@ uint64          kvmpa(uint64);
 void            kvmmap(uint64, uint64, uint64, int);
 pagetable_t     kvmcreate(void);
 void            kvmfreewalk(pagetable_t);
+void            sync_pagetable(struct proc *);
+void            unsync_pagetable(struct proc *);
 int             mappages(pagetable_t, uint64, uint64, uint64, int);
 pagetable_t     uvmcreate(void);
 void            uvminit(pagetable_t, uchar *, uint);
