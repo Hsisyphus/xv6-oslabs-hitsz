@@ -142,6 +142,9 @@ found:
 static void freeproc(struct proc *p) {
   if (p->trapframe) kfree((void *)p->trapframe);
   p->trapframe = 0;
+  // Lab4 任务三：先断开私有内核页表里指向用户页表的共享目录项，
+  // 避免 kvmfreewalk 和 proc_freepagetable 重复释放用户页表页。
+  if (p->k_pagetable) unsync_pagetable(p);
   if (p->pagetable) proc_freepagetable(p->pagetable, p->sz);
   p->pagetable = 0;
   // Lab4 任务二：释放进程私有的内核页表——只回收页表页，不释放共享叶子物理页。
@@ -244,6 +247,9 @@ void userinit(void) {
   uvminit(p->pagetable, initcode, sizeof(initcode));
   p->sz = PGSIZE;
 
+  // Lab4 任务三：第一个进程的用户页表已就绪，同步进它的私有内核页表
+  sync_pagetable(p);
+
   // prepare for the very first "return" from kernel to user.
   p->trapframe->epc = 0;      // user program counter
   p->trapframe->sp = PGSIZE;  // user stack pointer
@@ -271,6 +277,8 @@ int growproc(int n) {
     sz = uvmdealloc(p->pagetable, sz, sz + n);
   }
   p->sz = sz;
+  // Lab4 任务三：用户地址空间扩/缩后，重新同步私有内核页表里的用户映射
+  sync_pagetable(p);
   return 0;
 }
 
@@ -293,6 +301,9 @@ int fork(void) {
     return -1;
   }
   np->sz = p->sz;
+
+  // Lab4 任务三：子进程的用户页表已就绪，把它的用户映射同步进它的私有内核页表
+  sync_pagetable(np);
 
   np->parent = p;
 

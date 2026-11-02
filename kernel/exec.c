@@ -95,6 +95,9 @@ int exec(char *path, char **argv) {
   p->sz = sz;
   p->trapframe->epc = elf.entry;  // initial program counter = main
   p->trapframe->sp = sp;          // initial stack pointer
+
+  // Lab4 任务三：用户页表换新，先把它同步进私有内核页表，再释放旧表
+  sync_pagetable(p);
   proc_freepagetable(oldpagetable, oldsz);
 
   // Lab4 任务一：在 exec() 返回前打印第一个用户进程（init）的页表。
