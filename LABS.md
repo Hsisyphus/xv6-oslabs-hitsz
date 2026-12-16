@@ -9,7 +9,7 @@
 | `syscall` | Lab2 系统调用 | 进程退出信息打印、非阻塞 `wait`、`yield` 系统调用 + seccomp 沙箱（附加题） | `make grade` **100/100**，`grade-extra` **20/20** |
 | `lock` | Lab3 锁优化 | `kalloc` 每 CPU 空闲页链表、`bcache` 哈希桶（减少锁竞争） | `make grade` **70/70**（含 usertests） |
 | `pgtbl` | Lab4 页表 | 页表打印 `vmprint`、**进程私有内核页表**、**用户映射共享 + `copyin` 硬件翻译** | `make grade` **100/100** |
-| `main` | 上游基线 | 课程提供的初始代码（本分支未做修改） | — |
+| `main` | 概述分支 | 只放 README + LABS.md（本说明）；四个实验的代码在各自分支上 | — |
 
 ## Lab4（`pgtbl` 分支）——本仓库最完整的工作
 
