@@ -54,3 +54,8 @@ git checkout lock    && make grade                        # 70/70
 - 详细讲解、问答与代码分析见文档仓库 [os-labs-hitsz](https://github.com/Hsisyphus/os-labs-hitsz)：
   `labs/lab4-pgtbl/Lab4-代码分析报告.md`、`docs/lab4/lab4-讲解流程与问答.md`。
 - `Lab4.md` 是写 Lab4 时关于 "为什么不能切到用户页表做硬件翻译" 的理解笔记。
+
+## 相关仓库
+
+- [os-labs-hitsz](https://github.com/Hsisyphus/os-labs-hitsz) —— 实验报告、代码分析与答辩文档
+- [user-land-filesystem](https://github.com/Hsisyphus/user-land-filesystem) —— Lab5 FUSE 用户态 EXT2 文件系统
