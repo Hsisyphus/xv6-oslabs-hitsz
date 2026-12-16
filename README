@@ -1,3 +1,6 @@
+> 本仓库是 HITSZ 2026 秋《操作系统》课程实验的 xv6-riscv 工作副本；当前分支 `pgtbl` 是 Lab4（页表改造）的实现。
+> 四个实验的分支说明、Lab4 提交清单与验证方式见 [LABS.md](LABS.md)。
+
 xv6 is a re-implementation of Dennis Ritchie's and Ken Thompson's Unix
 Version 6 (v6).  xv6 loosely follows the structure and style of v6,
 but is implemented for a modern RISC-V multiprocessor using ANSI C.
